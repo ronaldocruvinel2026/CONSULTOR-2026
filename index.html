@@ -783,6 +783,7 @@ body.login-aberto{overflow:hidden}
           <input id="cotBusca" type="text" placeholder="Digite o nome do produto, princípio ativo ou fabricante...">
         </div>
         <button class="btn" id="cotLerPrint" type="button" style="display:none;background:#1f4a37;color:#fff;border-color:#1f4a37;white-space:nowrap">📷 Ler print</button>
+        <button class="btn ghost" id="cotConfigIA" type="button" style="display:none;white-space:nowrap" title="Configurar chave da IA">⚙️</button>
         <input id="cotPrintFile" type="file" accept="image/*" style="display:none">
       </div>
       <div id="cotPrintStatus" style="display:none;margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--leaf-soft);color:var(--leaf-dark);font-size:13px;font-weight:600"></div>
@@ -1184,7 +1185,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261126122347";
+window.APP_VERSION="20261126123955";
 (function(){
   function checarAtualizacao(){
     try{
@@ -2045,39 +2046,123 @@ function _extraiQtd(linha){
   const v=m[1].replace('.',',');
   return v;
 }
+/* ===== Gemini (IA de visão) — lê o print e já identifica/organiza ===== */
+function _getGeminiKey(){ try{ return localStorage.getItem('geminiKey')||''; }catch(e){ return ''; } }
+function _setGeminiKey(k){ try{ localStorage.setItem('geminiKey', k||''); }catch(e){} }
+function _fileToBase64(file){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>{ const s=String(r.result||''); const b64=s.split(',')[1]||''; resolve({b64, mime:(file.type||'image/jpeg')}); };
+    r.onerror=reject; r.readAsDataURL(file);
+  });
+}
+async function lerPrintComGemini(file, camp){
+  const key=_getGeminiKey();
+  if(!key) throw new Error('SEM_CHAVE');
+  const {b64, mime}=await _fileToBase64(file);
+  // lista de produtos da campanha para o modelo casar
+  const catalogo=camp.itens.map(it=>({fab:it.fab||'', prod:it.prod||'', ia:it.ia||'', unid:it.unid||'LT'}));
+  const instrucao=
+    'Você recebe a FOTO/PRINT de um pedido de insumos agrícolas (pode ser conversa de WhatsApp, papel escrito à mão, planilha etc). '+
+    'Sua tarefa: identificar APENAS os PRODUTOS pedidos e a QUANTIDADE de cada um. '+
+    'Ignore saudações, nomes de pessoas, assinaturas, datas e qualquer texto que não seja produto. '+
+    'Para cada produto, tente casar com um item do CATÁLOGO fornecido (mesmo que o nome esteja abreviado ou com erro de digitação). '+
+    'Responda SOMENTE um JSON válido no formato: '+
+    '{"itens":[{"nome":"texto lido","quantidade":"numero ou vazio","match_prod":"prod exato do catálogo ou null","match_fab":"fab do catálogo ou null"}]}. '+
+    'Se não achar correspondência no catálogo, deixe match_prod e match_fab como null (será item manual). '+
+    'CATÁLOGO: '+JSON.stringify(catalogo).slice(0,60000);
+  const body={
+    contents:[{parts:[
+      {text:instrucao},
+      {inline_data:{mime_type:mime, data:b64}}
+    ]}],
+    generationConfig:{temperature:0, response_mime_type:'application/json'}
+  };
+  const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+encodeURIComponent(key);
+  const resp=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!resp.ok){
+    const t=await resp.text().catch(()=>'');
+    if(resp.status===400 && /API key/i.test(t)) throw new Error('Chave do Gemini inválida. Verifique a chave.');
+    if(resp.status===429) throw new Error('Limite gratuito do Gemini atingido por hoje. Tente novamente mais tarde.');
+    throw new Error('Gemini retornou erro ('+resp.status+').');
+  }
+  const j=await resp.json();
+  const txt=(((j.candidates||[])[0]||{}).content||{}).parts||[];
+  let raw=(txt[0]||{}).text||'';
+  // limpa cercas de código se vierem
+  raw=raw.replace(/^```json\s*/i,'').replace(/```$/,'').trim();
+  let dados; try{ dados=JSON.parse(raw); }catch(e){ throw new Error('Não entendi a resposta da IA. Tente de novo.'); }
+  return (dados && dados.itens)||[];
+}
+
 async function lerPrintCotacao(file){
   if(!file) return;
   const camp=campanhaPorId(campanhaSelCot);
   if(!camp){ alert('Escolha a campanha no topo antes de ler o print.'); return; }
+  const temChave=!!_getGeminiKey();
+  // ===== CAMINHO 1: Gemini (IA de visão) — identifica e organiza =====
+  if(temChave){
+    try{
+      _cotPrintStatus('Lendo com a IA... (alguns segundos)','');
+      const itensIA=await lerPrintComGemini(file, camp);
+      if(!itensIA.length){ _cotPrintMostrar('A IA não encontrou produtos nesta imagem. Adicione manualmente.','err',''); return; }
+      let casados=0, manuais=0;
+      itensIA.forEach(it=>{
+        const qtd=(it.quantidade!=null?String(it.quantidade):'').replace('.',',').trim();
+        // tenta localizar o item exato no catálogo da campanha
+        let campItem=null;
+        if(it.match_prod){
+          campItem=camp.itens.find(c=>norm(c.prod)===norm(it.match_prod) && (!it.match_fab||norm(c.fab)===norm(it.match_fab)))
+                 ||camp.itens.find(c=>norm(c.prod)===norm(it.match_prod));
+        }
+        if(campItem){
+          if(!cotItens.some(x=>x.campItem && norm(x.campItem.prod)===norm(campItem.prod) && norm(x.campItem.fab)===norm(campItem.fab))){
+            cotItens.push({campItem:campItem, qtd:qtd||'', precoCot:null, unid:campItem.unid||'LT', _viaPrint:true});
+            casados++;
+          }
+        }else{
+          const nome=(it.nome||'').trim();
+          if(nome){ cotItens.push({i:null, manual:true, nome:nome.toUpperCase(), qtd:qtd||'', precoCot:null, unid:'UN', _viaPrint:true}); manuais++; }
+        }
+      });
+      renderCot();
+      const total=casados+manuais;
+      if(total>0){
+        let msg='✓ '+total+' item(ns): '+casados+' da campanha';
+        if(manuais>0) msg+=' e '+manuais+' manual (produto novo — confira o nome e digite o preço)';
+        msg+='. CONFIRA antes de salvar.';
+        _cotPrintMostrar(msg,'ok', itensIA.map(x=>(x.quantidade||'')+' '+(x.nome||'')).join('\n'));
+      }else{
+        _cotPrintMostrar('Não consegui adicionar itens. Tente outro print.','err','');
+      }
+      return;
+    }catch(e){
+      if(e.message!=='SEM_CHAVE'){ _cotPrintStatus('Erro na IA: '+(e.message||e),'err'); return; }
+      // SEM_CHAVE cai para o Tesseract abaixo
+    }
+  }
+  // ===== CAMINHO 2: Tesseract (grátis, sem chave) — menos preciso =====
   try{
-    _cotPrintStatus('Carregando o leitor...','');
+    _cotPrintStatus('Carregando o leitor grátis...','');
     await carregarTesseract();
     _cotPrintStatus('Lendo a imagem... (pode levar alguns segundos)','');
     const {data}=await window.Tesseract.recognize(file,'por');
     const texto=(data&&data.text)||'';
     if(!texto.trim()){ _cotPrintStatus('Não consegui ler texto nesta imagem. Tente uma foto mais nítida.','err'); return; }
-    // quebra em linhas e tenta casar cada uma
     const linhas=texto.split('\n').map(l=>l.trim()).filter(l=>l.length>=3);
     let casados=0, manuais=0;
     linhas.forEach(linha=>{
       const linhaTok=_tokNorm(linha);
-      // descarta linha sem letras suficientes (só números ou lixo)
       if(linhaTok.replace(/[0-9 ]/g,'').length<3) return;
       let melhor=null, melhorScore=0;
-      camp.itens.forEach(it=>{
-        const sc=_pontuaMatch(linhaTok, it);
-        if(sc>melhorScore){ melhorScore=sc; melhor=it; }
-      });
+      camp.itens.forEach(it=>{ const sc=_pontuaMatch(linhaTok, it); if(sc>melhorScore){ melhorScore=sc; melhor=it; } });
       const qtd=_extraiQtd(linha);
       if(melhor && melhorScore>=0.6){
-        const jaTem=cotItens.some(x=>x.campItem && norm(x.campItem.prod)===norm(melhor.prod) && norm(x.campItem.fab)===norm(melhor.fab));
-        if(!jaTem){
+        if(!cotItens.some(x=>x.campItem && norm(x.campItem.prod)===norm(melhor.prod) && norm(x.campItem.fab)===norm(melhor.fab))){
           cotItens.push({campItem:melhor, qtd:qtd||'', precoCot:null, unid:melhor.unid||'LT', _viaPrint:true});
           casados++;
         }
       }else{
-        // PRODUTO NOVO / não reconhecido → entra como item manual EDITÁVEL
-        // tira a quantidade do começo do nome, para o nome ficar limpo
         let nome=linha.replace(/^\s*\d{1,3}(?:[.,]\d{1,3})?\s*(x|un|unid|cx|kg|lt|l|sc|bag|bls)?\s*/i,'').trim();
         if(!nome) nome=linha.trim();
         cotItens.push({i:null, manual:true, nome:nome.toUpperCase(), qtd:qtd||'', precoCot:null, unid:'UN', _viaPrint:true});
@@ -2085,15 +2170,13 @@ async function lerPrintCotacao(file){
       }
     });
     renderCot();
-    // monta o painel: resumo + texto lido
     const totalAdd=casados+manuais;
     if(totalAdd>0){
-      let msg='✓ '+totalAdd+' item(ns) adicionado(s): '+casados+' da campanha';
-      if(manuais>0) msg+=' e '+manuais+' como item manual (produto novo — confira o nome e digite o preço)';
-      msg+='. CONFIRA tudo antes de salvar.';
+      let msg='✓ '+totalAdd+' item(ns): '+casados+' da campanha';
+      if(manuais>0) msg+=' e '+manuais+' manual. Leitura grátis é imprecisa — CONFIRA tudo. (Configure a chave Gemini para muito mais precisão.)';
       _cotPrintMostrar(msg,'ok',texto);
     }else{
-      _cotPrintMostrar('Não consegui identificar produtos nesta imagem. Veja abaixo o que foi lido e adicione manualmente.','err',texto);
+      _cotPrintMostrar('Não identifiquei produtos. Veja o texto lido e adicione manualmente.','err',texto);
     }
   }catch(e){
     _cotPrintStatus('Erro ao ler o print: '+(e.message||e),'err');
@@ -2237,6 +2320,18 @@ document.getElementById('cotBusca').oninput=e=>renderSugestoes(e.target.value);
     btn.onclick=()=>{ if(!campanhaSelCot){ alert('Escolha a campanha no topo antes de ler o print.'); return; } inp.value=''; inp.click(); };
     inp.onchange=e=>{ const f=e.target.files && e.target.files[0]; if(f) lerPrintCotacao(f); };
   }
+  const cfg=document.getElementById('cotConfigIA');
+  if(cfg){
+    cfg.onclick=()=>{
+      const atual=_getGeminiKey();
+      const nova=prompt('Cole aqui a chave do Google Gemini (começa com AIzaSy...).\nDeixe em branco e OK para REMOVER a chave e voltar ao modo grátis.', atual||'');
+      if(nova===null) return; // cancelou
+      const k=nova.trim();
+      _setGeminiKey(k);
+      if(k){ alert('Chave salva! Agora o "Ler print" usa a IA do Gemini (bem mais precisa). A chave fica guardada só neste aparelho.'); }
+      else { alert('Chave removida. O "Ler print" volta ao modo grátis (menos preciso).'); }
+    };
+  }
 })();
 document.getElementById('cotBuscaFixa') && (document.getElementById('cotBuscaFixa').oninput=e=>renderSugestoes(e.target.value,'cotSugFixa','cotBuscaFixa'));
 document.getElementById('cotLimpar').onclick=()=>{
@@ -2333,6 +2428,7 @@ async function aoLogar(user){
   const ttp=document.getElementById('tabTempo'); if(ttp) ttp.style.display = ehAdmin ? 'inline-block' : 'none';
   // Ler print (OCR): por enquanto só admin, em teste
   const blp=document.getElementById('cotLerPrint'); if(blp) blp.style.display = ehAdmin ? 'inline-flex' : 'none';
+  const bci=document.getElementById('cotConfigIA'); if(bci) bci.style.display = ehAdmin ? 'inline-flex' : 'none';
   await carregarCotacoes();
   await carregarCarteira();
   await carregarEstoque();
@@ -2359,6 +2455,7 @@ async function fazerLogout(){
   const tm=document.getElementById('tabMargem'); if(tm) tm.style.display='none';
   const ttp=document.getElementById('tabTempo'); if(ttp) ttp.style.display='none';
   const blp=document.getElementById('cotLerPrint'); if(blp) blp.style.display='none';
+  const bci=document.getElementById('cotConfigIA'); if(bci) bci.style.display='none';
   atualizarConsultorUI();
   showTab('list');
   abrirLogin(); // volta a exigir login
