@@ -782,7 +782,10 @@ body.login-aberto{overflow:hidden}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
           <input id="cotBusca" type="text" placeholder="Digite o nome do produto, princípio ativo ou fabricante...">
         </div>
+        <button class="btn" id="cotLerPrint" type="button" style="display:none;background:#1f4a37;color:#fff;border-color:#1f4a37;white-space:nowrap">📷 Ler print</button>
+        <input id="cotPrintFile" type="file" accept="image/*" style="display:none">
       </div>
+      <div id="cotPrintStatus" style="display:none;margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--leaf-soft);color:var(--leaf-dark);font-size:13px;font-weight:600"></div>
       <div id="cotSug" class="cot-sug"></div>
 
       <h2 class="section-title" style="margin-top:26px">Itens da cotação</h2>
@@ -1181,7 +1184,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261104170236";
+window.APP_VERSION="20261126121700";
 (function(){
   function checarAtualizacao(){
     try{
@@ -1999,6 +2002,96 @@ function renderSugestoes(termo, boxId, inputId){
     limpar();
   });
 }
+/* ============ LER PRINT (OCR gratuito via Tesseract.js) ============ */
+let _tessCarregado=false;
+function _cotPrintStatus(msg, cor){
+  const el=document.getElementById('cotPrintStatus');
+  if(!el) return;
+  el.style.display = msg? 'block':'none';
+  el.textContent = msg||'';
+  el.style.background = cor==='err' ? '#fbe6e0' : (cor==='ok' ? '#e5efe7' : 'var(--leaf-soft)');
+  el.style.color = cor==='err' ? '#c0392b' : 'var(--leaf-dark)';
+}
+function carregarTesseract(){
+  return new Promise((resolve,reject)=>{
+    if(_tessCarregado && window.Tesseract){ resolve(); return; }
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.0/tesseract.min.js';
+    s.onload=()=>{ _tessCarregado=true; resolve(); };
+    s.onerror=()=>reject(new Error('Não foi possível carregar o leitor (precisa de internet).'));
+    document.head.appendChild(s);
+  });
+}
+// normaliza para comparação: sem acento, maiúsculas, só letras e números
+function _tokNorm(s){ return norm(s||'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
+// pontua o quanto uma linha do print casa com um item da campanha
+function _pontuaMatch(linhaTok, it){
+  const alvo=_tokNorm((it.prod||'')+' '+(it.fab||''));
+  const palavrasAlvo=alvo.split(' ').filter(w=>w.length>=3);
+  if(!palavrasAlvo.length) return 0;
+  let acertos=0;
+  palavrasAlvo.forEach(w=>{ if(linhaTok.includes(w)) acertos++; });
+  // bônus se o nome do produto (1ª palavra) aparece
+  const prodPrim=_tokNorm(it.prod).split(' ')[0];
+  let score=acertos/palavrasAlvo.length;
+  if(prodPrim && prodPrim.length>=4 && linhaTok.includes(prodPrim)) score+=0.4;
+  return score;
+}
+// extrai a quantidade de uma linha (primeiro número "solto" plausível)
+function _extraiQtd(linha){
+  // procura números como 10, 2,5 10x, 3 un, 20lt — pega o primeiro número isolado
+  const m=linha.match(/(\d{1,3}(?:[.,]\d{1,3})?)/);
+  if(!m) return '';
+  const v=m[1].replace('.',',');
+  return v;
+}
+async function lerPrintCotacao(file){
+  if(!file) return;
+  const camp=campanhaPorId(campanhaSelCot);
+  if(!camp){ alert('Escolha a campanha no topo antes de ler o print.'); return; }
+  try{
+    _cotPrintStatus('Carregando o leitor...','');
+    await carregarTesseract();
+    _cotPrintStatus('Lendo a imagem... (pode levar alguns segundos)','');
+    const {data}=await window.Tesseract.recognize(file,'por');
+    const texto=(data&&data.text)||'';
+    if(!texto.trim()){ _cotPrintStatus('Não consegui ler texto nesta imagem. Tente uma foto mais nítida.','err'); return; }
+    // quebra em linhas e tenta casar cada uma
+    const linhas=texto.split('\n').map(l=>l.trim()).filter(l=>l.length>=3);
+    let adicionados=0, naoCasados=[];
+    linhas.forEach(linha=>{
+      const linhaTok=_tokNorm(linha);
+      if(linhaTok.replace(/[0-9 ]/g,'').length<3) return; // linha só com números/lixo
+      let melhor=null, melhorScore=0;
+      camp.itens.forEach(it=>{
+        const sc=_pontuaMatch(linhaTok, it);
+        if(sc>melhorScore){ melhorScore=sc; melhor=it; }
+      });
+      if(melhor && melhorScore>=0.6){
+        // evita duplicar
+        const jaTem=cotItens.some(x=>x.campItem && norm(x.campItem.prod)===norm(melhor.prod) && norm(x.campItem.fab)===norm(melhor.fab));
+        if(!jaTem){
+          const qtd=_extraiQtd(linha);
+          cotItens.push({campItem:melhor, qtd:qtd||'', precoCot:null, unid:melhor.unid||'LT', _viaPrint:true});
+          adicionados++;
+        }
+      }else if(linhaTok.length>=4){
+        naoCasados.push(linha);
+      }
+    });
+    renderCot();
+    if(adicionados>0){
+      let msg='✓ '+adicionados+' item(ns) adicionado(s) do print. CONFIRA tudo antes de salvar — quantidade e produto podem ter erros de leitura.';
+      if(naoCasados.length) msg+=' ('+naoCasados.length+' linha(s) não reconhecida(s))';
+      _cotPrintStatus(msg,'ok');
+    }else{
+      _cotPrintStatus('Não consegui casar nenhum produto desta imagem com a campanha. Adicione manualmente ou tente um print mais nítido.','err');
+    }
+  }catch(e){
+    _cotPrintStatus('Erro ao ler o print: '+(e.message||e),'err');
+  }
+}
+
 function addItem(i){
   if(cotItens.some(x=>!x.manual && x.i===i)){ alert('Este produto já está na cotação.'); return; }
   cotItens.push({i:i, qtd:'', precoCot:null});
@@ -2116,6 +2209,15 @@ function renderCot(){
   });
 }
 document.getElementById('cotBusca').oninput=e=>renderSugestoes(e.target.value);
+// Ler print (OCR) — abre seletor de imagem e processa
+(function(){
+  const btn=document.getElementById('cotLerPrint');
+  const inp=document.getElementById('cotPrintFile');
+  if(btn && inp){
+    btn.onclick=()=>{ if(!campanhaSelCot){ alert('Escolha a campanha no topo antes de ler o print.'); return; } inp.value=''; inp.click(); };
+    inp.onchange=e=>{ const f=e.target.files && e.target.files[0]; if(f) lerPrintCotacao(f); };
+  }
+})();
 document.getElementById('cotBuscaFixa') && (document.getElementById('cotBuscaFixa').oninput=e=>renderSugestoes(e.target.value,'cotSugFixa','cotBuscaFixa'));
 document.getElementById('cotLimpar').onclick=()=>{
   if(!cotItens.length && !document.getElementById('cotCliente').value){ return; }
@@ -2209,6 +2311,8 @@ async function aoLogar(user){
   // Margens & Vencimentos: apenas admin (consultor/gerente não acessam)
   const tm=document.getElementById('tabMargem'); if(tm) tm.style.display = ehAdmin ? 'inline-block' : 'none';
   const ttp=document.getElementById('tabTempo'); if(ttp) ttp.style.display = ehAdmin ? 'inline-block' : 'none';
+  // Ler print (OCR): por enquanto só admin, em teste
+  const blp=document.getElementById('cotLerPrint'); if(blp) blp.style.display = ehAdmin ? 'inline-flex' : 'none';
   await carregarCotacoes();
   await carregarCarteira();
   await carregarEstoque();
@@ -2234,6 +2338,7 @@ async function fazerLogout(){
   const tu=document.getElementById('tabUsuarios'); if(tu) tu.style.display='none';
   const tm=document.getElementById('tabMargem'); if(tm) tm.style.display='none';
   const ttp=document.getElementById('tabTempo'); if(ttp) ttp.style.display='none';
+  const blp=document.getElementById('cotLerPrint'); if(blp) blp.style.display='none';
   atualizarConsultorUI();
   showTab('list');
   abrirLogin(); // volta a exigir login
