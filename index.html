@@ -1185,7 +1185,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261126124343";
+window.APP_VERSION="20261126124725";
 (function(){
   function checarAtualizacao(){
     try{
@@ -2083,9 +2083,11 @@ async function lerPrintComGemini(file, camp){
   const resp=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
   if(!resp.ok){
     const t=await resp.text().catch(()=>'');
-    if(resp.status===400 && /API key/i.test(t)) throw new Error('Chave do Gemini inválida. Verifique a chave.');
-    if(resp.status===429) throw new Error('Limite gratuito do Gemini atingido por hoje. Tente novamente mais tarde.');
-    throw new Error('Gemini retornou erro ('+resp.status+').');
+    if(resp.status===400 && /API key/i.test(t)) throw new Error('Chave inválida. Verifique se colou a chave completa.');
+    if(resp.status===401 || resp.status===403) throw new Error('Chave não autorizada (401/403). Crie uma chave do AI Studio e tente de novo.');
+    if(resp.status===402) throw new Error('Essa chave exige faturamento ativo (402). Crie uma chave grátis em um projeto NOVO do AI Studio (formato AIza...).');
+    if(resp.status===429) throw new Error('Limite gratuito atingido por hoje (429). Tente mais tarde.');
+    throw new Error('Gemini retornou erro ('+resp.status+'). '+((t||'').slice(0,120)));
   }
   const j=await resp.json();
   const txt=(((j.candidates||[])[0]||{}).content||{}).parts||[];
