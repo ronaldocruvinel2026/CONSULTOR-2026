@@ -1219,7 +1219,7 @@ body.login-aberto{overflow:hidden}
           <div class="an-acc-tit">💤 Sobras de produtos <span id="anSobraCount" class="an-badge"></span></div>
           <span class="an-acc-seta">▾</span>
         </div>
-        <div class="an-acc-sub">Muito estoque disponível e pouca ou nenhuma carteira — produto parado.</div>
+        <div class="an-acc-sub">Agrupado por princípio ativo (soma todas as marcas e embalagens). Sobra = estoque total − carteira total.</div>
         <div id="anSobra" class="an-list an-acc-body" style="display:none"></div>
       </div>
 
@@ -1294,7 +1294,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261208170139";
+window.APP_VERSION="20261208172650";
 (function(){
   function checarAtualizacao(){
     try{
@@ -4887,17 +4887,39 @@ function renderAnalise(){
     const ak=el.dataset.eqprod; anEqAberto[ak]=!anEqAberto[ak]; renderAnalise();
   });
 
-  // ---- SOBRAS: muito disponível e pouca carteira ----
-  const sobra=positivos.filter(i=> i.aEntregar < i.fisico*0.25 && i.disp>0.0001)
-    .sort((a,b)=> temPreco ? (valorDisp(b)-valorDisp(a)) : (b.disp-a.disp));
-  document.getElementById('anSobraCount').textContent=sobra.length;
-  elSobra.innerHTML = sobra.length
-    ? sobra.slice(0,60).map(s=>
-        '<div class="an-row"><div><div class="r-nome">'+esc(s.desc)+'</div>'+
-        '<div class="r-meta">'+(s.forn?esc(s.forn)+' · ':'')+(s.aEntregar>0?('carteira usa '+brl(s.aEntregar)):'sem carteira')+(s.princ?(' · I.A.: '+esc(s.princ)):'')+'</div></div>'+
-        '<div class="r-vals"><div class="r-qtd pos">'+brl(s.disp)+' '+esc(s.unid||'')+'</div>'+(temPreco&&valorDisp(s)>0?('<div class="r-val">R$ '+brl(valorDisp(s))+'</div>'):'')+'</div></div>'
-      ).join('')
-    : '<div class="an-vazio-sec">Nenhuma sobra relevante.</div>';
+  // ---- SOBRAS: agrupadas por PRINCÍPIO ATIVO (soma estoque e carteira de todas as marcas/embalagens) ----
+  // sobra do grupo = disponível líquido (estoque total − carteira total) quando positivo
+  const grpIA={};
+  const sobraSemIA=[]; // produtos positivos sem I.A. (não dá pra agrupar)
+  itens.forEach(i=>{
+    if(i.princ){
+      if(!grpIA[i.princ]) grpIA[i.princ]={ia:i.princ, unid:i.unid, fisico:0, aEntregar:0, disp:0, valor:0, prods:[]};
+      const g=grpIA[i.princ];
+      g.fisico+=i.fisico; g.aEntregar+=i.aEntregar; g.disp+=i.disp; g.valor+=valorDisp(i); g.prods.push(i);
+    } else if(i.disp>0.0001){
+      sobraSemIA.push(i);
+    }
+  });
+  // só os I.A. que sobram de verdade (disponível líquido positivo)
+  let sobras=Object.values(grpIA).filter(g=>g.disp>0.0001)
+    .sort((a,b)=> temPreco ? (b.valor-a.valor) : (b.disp-a.disp));
+  document.getElementById('anSobraCount').textContent=(sobras.length+sobraSemIA.length);
+
+  let sobraHtml = sobras.map(g=>{
+    const nprod=g.prods.length;
+    const prodList=g.prods.slice().sort((a,b)=>b.disp-a.disp)
+      .map(p=>'<div class="an-eq-item '+(p.disp>=0?'p':'n')+'"><span>'+esc(p.desc)+(p.forn?(' · '+esc(p.forn)):'')+'</span><b>'+brl(p.disp)+' '+esc(p.unid||'')+'</b></div>').join('');
+    return '<div class="an-eq"><div class="an-eq-tit"><span>'+esc(g.ia)+' <span style="font-weight:600;color:#888;font-size:11px">('+nprod+' produto'+(nprod>1?'s':'')+')</span></span>'+
+      '<span class="an-eq-liq ok">sobra '+brl(g.disp)+' '+esc(g.unid||'')+(temPreco&&g.valor>0?(' · R$ '+brl(g.valor)):'')+'</span></div>'+
+      '<div class="an-eq-itens">'+prodList+'</div></div>';
+  }).join('');
+  // produtos sem I.A. que sobram (individuais)
+  if(sobraSemIA.length){
+    sobraSemIA.sort((a,b)=> temPreco ? (valorDisp(b)-valorDisp(a)) : (b.disp-a.disp));
+    sobraHtml += '<div class="an-eq"><div class="an-eq-tit"><span>Sem princípio ativo informado</span></div><div class="an-eq-itens">'+
+      sobraSemIA.map(p=>'<div class="an-eq-item p"><span>'+esc(p.desc)+(p.forn?(' · '+esc(p.forn)):'')+'</span><b>'+brl(p.disp)+' '+esc(p.unid||'')+'</b></div>').join('')+'</div></div>';
+  }
+  elSobra.innerHTML = sobraHtml || '<div class="an-vazio-sec">Nenhuma sobra.</div>';
 }
 function _anRowDisp(i, valor, temPreco, neg){
   const cls = i.disp<0?'neg':'pos';
