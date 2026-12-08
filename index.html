@@ -1276,7 +1276,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261208111413";
+window.APP_VERSION="20261208113443";
 (function(){
   function checarAtualizacao(){
     try{
@@ -4790,7 +4790,14 @@ function renderAnalise(){
   const {lista}=_montarDisponivel();
   let itens=lista;
   const q=norm(anBusca);
-  if(q) itens=itens.filter(i=>norm(i.desc).includes(q)||String(i.cod).includes(q)||norm(i.princ).includes(q));
+  if(q){
+    // 1) produtos que casam diretamente com a busca
+    const bate=lista.filter(i=>norm(i.desc).includes(q)||String(i.cod).includes(q)||norm(i.princ).includes(q));
+    // 2) princípios ativos envolvidos nesses produtos
+    const iasAlvo=new Set(bate.map(i=>i.princ).filter(Boolean));
+    // 3) traz TODOS os produtos desses princípios ativos (equivalência completa) + os que bateram sem I.A.
+    itens=lista.filter(i=> (i.princ && iasAlvo.has(i.princ)) || bate.includes(i));
+  }
 
   const negativos=itens.filter(i=>i.disp<-0.0001);
   const positivos=itens.filter(i=>i.disp>0.0001);
