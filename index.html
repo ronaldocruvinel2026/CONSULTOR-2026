@@ -596,6 +596,14 @@ body.login-aberto{overflow:hidden}
 .an-kpi.neg .k-val{color:#c0392b}
 .an-kpi.pos .k-val{color:#1f7a4d}
 .an-sec{margin:22px 0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 16px 10px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.an-acc{margin:14px 0;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.an-acc-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px;cursor:pointer;user-select:none}
+.an-acc-head:hover{background:#fafbfa}
+.an-acc-tit{font-size:16px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px}
+.an-acc-seta{color:var(--muted);font-size:16px;transition:transform .2s}
+.an-acc-seta.on{transform:rotate(180deg)}
+.an-acc-sub{font-size:12.5px;color:var(--muted);padding:0 16px 10px;margin-top:-6px}
+.an-acc-body{padding:0 16px 16px}
 .an-sec-tit{font-size:15px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px}
 .an-badge{background:var(--leaf-soft);color:var(--leaf-dark);font-size:12px;font-weight:700;padding:1px 9px;border-radius:20px}
 .an-sec-sub{font-size:12.5px;color:var(--muted);margin:4px 0 12px}
@@ -1163,7 +1171,7 @@ body.login-aberto{overflow:hidden}
   <main>
     <div class="wrap">
       <h2 class="section-title">📊 Análise de Estoque</h2>
-      <div class="section-sub">Painel gerencial: produtos negativos, maiores saldos, equivalência por princípio ativo e cruzamento com a carteira.</div>
+      <div class="section-sub">Clique em cada seção para abrir. Disponível = estoque físico − carteira a entregar.</div>
 
       <div class="ctrl-row" style="margin:14px 0">
         <select id="anEmpresa" style="min-width:160px">
@@ -1179,34 +1187,22 @@ body.login-aberto{overflow:hidden}
 
       <div id="anResumo" class="an-kpis"></div>
 
-      <div class="an-sec">
-        <div class="an-sec-tit">🔴 Disponível negativo <span id="anNegCount" class="an-badge"></span></div>
-        <div class="an-sec-sub">Estoque físico menor que a carteira a entregar — falta produto para atender o que já foi vendido.</div>
-        <div id="anNegativos" class="an-list"></div>
+      <div class="an-acc">
+        <div class="an-acc-head" data-acc="equiv">
+          <div class="an-acc-tit">⚖️ Equivalência / Faltas <span id="anEquivCount" class="an-badge"></span></div>
+          <span class="an-acc-seta">▾</span>
+        </div>
+        <div class="an-acc-sub">Princípios ativos com algum produto em falta (disponível negativo), mostrando os produtos do mesmo I.A. que podem cobrir e o saldo líquido.</div>
+        <div id="anEquiv" class="an-list an-acc-body" style="display:none"></div>
       </div>
 
-      <div class="an-sec">
-        <div class="an-sec-tit">🟢 Maiores disponíveis <span id="anPosCount" class="an-badge"></span></div>
-        <div class="an-sec-sub">Produtos com mais sobra depois de reservar a carteira (por valor quando houver, senão por quantidade).</div>
-        <div id="anPositivos" class="an-list"></div>
-      </div>
-
-      <div class="an-sec">
-        <div class="an-sec-tit">⚖️ Equivalência por princípio ativo</div>
-        <div class="an-sec-sub">Mesmo princípio ativo com produto positivo E negativo — dá para compensar. Ex.: um CLORFENAPIR sobrando cobre um negativo do mesmo I.A.</div>
-        <div id="anEquiv" class="an-list"></div>
-      </div>
-
-      <div class="an-sec">
-        <div class="an-sec-tit">⚠️ Carteira × Estoque — FALTA <span id="anFaltaCount" class="an-badge"></span></div>
-        <div class="an-sec-sub">A entregar (saldo da carteira) maior que o estoque disponível — risco de não atender.</div>
-        <div id="anFalta" class="an-list"></div>
-      </div>
-
-      <div class="an-sec">
-        <div class="an-sec-tit">💤 Carteira × Estoque — SOBRA <span id="anSobraCount" class="an-badge"></span></div>
-        <div class="an-sec-sub">Muito estoque e pouca ou nenhuma carteira — produto parado.</div>
-        <div id="anSobra" class="an-list"></div>
+      <div class="an-acc">
+        <div class="an-acc-head" data-acc="sobra">
+          <div class="an-acc-tit">💤 Sobras de produtos <span id="anSobraCount" class="an-badge"></span></div>
+          <span class="an-acc-seta">▾</span>
+        </div>
+        <div class="an-acc-sub">Muito estoque disponível e pouca ou nenhuma carteira — produto parado.</div>
+        <div id="anSobra" class="an-list an-acc-body" style="display:none"></div>
       </div>
 
       <div class="an-rodape" id="anRodape"></div>
@@ -1280,7 +1276,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261208091419";
+window.APP_VERSION="20261208111039";
 (function(){
   function checarAtualizacao(){
     try{
@@ -4456,6 +4452,17 @@ function acharCol(heads, termos, exato){
   }
   return -1;
 }
+// igual, mas respeita a ORDEM dos termos: tenta o 1º termo em todas as colunas, depois o 2º...
+// assim "total" vence "quantidade"/"qtde minima" mesmo vindo numa coluna posterior.
+function acharColPrior(heads, termos){
+  for(const t of termos){
+    const tn=norm(t);
+    for(let i=0;i<heads.length;i++){
+      if(norm(heads[i]||'').includes(tn)) return i;
+    }
+  }
+  return -1;
+}
 function dataISO(v){
   if(v==null||v==='') return null;
   if(v instanceof Date && !isNaN(v.getTime())){
@@ -4744,8 +4751,10 @@ function _montarDisponivel(){
   (estoque||[]).forEach(l=>{
     if(anEmpresa!=='TODAS' && (l.origem||'SETEC')!==anEmpresa) return;
     const k=_nkey(l.produto_desc); if(!k) return;
-    if(!est[k]) est[k]={key:k, desc:l.produto_desc||'', unid:l.unidade||'', forn:l.fornecedor||'', princ:(l.principio||'').trim(), cod:l.produto_cod||'', fisico:0};
+    if(!est[k]) est[k]={key:k, desc:l.produto_desc||'', unid:l.unidade||'', forn:l.fornecedor||'', princ:(l.principio||'').trim(), cod:l.produto_cod||'', fisico:0, custo:0};
     est[k].fisico += (+l.quantidade||0);
+    // custo médio: guarda o maior custo não-zero visto para o produto (as linhas trazem custos próximos)
+    const cm=+l.custo_medio||0; if(cm>0 && cm>est[k].custo) est[k].custo=cm;
     if(!est[k].princ && l.principio) est[k].princ=(l.principio||'').trim();
   });
   // carteira a entregar (saldo em aberto) por nome
@@ -4765,17 +4774,20 @@ function _montarDisponivel(){
 }
 function renderAnalise(){
   const kpis=document.getElementById('anResumo');
+  const elEquiv=document.getElementById('anEquiv'), elSobra=document.getElementById('anSobra');
   if(!estoque || !estoque.length){
     kpis.innerHTML='';
-    document.getElementById('anNegativos').innerHTML='<div class="an-vazio-sec">Nenhum estoque importado ainda.</div>';
-    ['anPositivos','anEquiv','anFalta','anSobra'].forEach(id=>{const e=document.getElementById(id); if(e) e.innerHTML='';});
+    if(elEquiv) elEquiv.innerHTML='<div class="an-vazio-sec">Nenhum estoque importado ainda.</div>';
+    if(elSobra) elSobra.innerHTML='';
     return;
   }
   const preco=_mapaPreco();
-  const temPreco=Object.keys(preco).length>0;
-  const valorDisp=(i)=> (preco[i.key]||0) * (i.disp>0?i.disp:0);
+  const custoDe=(i)=> (i.custo>0 ? i.custo : (preco[i.key]||0));
+  const temCustoMedio=(estoque||[]).some(l=>(+l.custo_medio||0)>0);
+  const temPreco=temCustoMedio || Object.keys(preco).length>0;
+  const valorDisp=(i)=> custoDe(i) * (i.disp>0?i.disp:0);
 
-  const {lista, cart}=_montarDisponivel();
+  const {lista}=_montarDisponivel();
   let itens=lista;
   const q=norm(anBusca);
   if(q) itens=itens.filter(i=>norm(i.desc).includes(q)||String(i.cod).includes(q)||norm(i.princ).includes(q));
@@ -4786,72 +4798,55 @@ function renderAnalise(){
 
   kpis.innerHTML=
     '<div class="an-kpi"><div class="k-lbl">Produtos</div><div class="k-val">'+itens.length+'</div></div>'+
-    '<div class="an-kpi neg"><div class="k-lbl">Disponível negativo</div><div class="k-val">'+negativos.length+'</div><div class="k-sub">estoque − carteira &lt; 0</div></div>'+
-    '<div class="an-kpi pos"><div class="k-lbl">Com disponível</div><div class="k-val">'+positivos.length+'</div></div>'+
-    (temPreco?('<div class="an-kpi pos"><div class="k-lbl">Valor disponível</div><div class="k-val" style="font-size:20px">R$ '+brl(valorTotal)+'</div><div class="k-sub">aprox. (preço da carteira)</div></div>'):'');
+    '<div class="an-kpi neg"><div class="k-lbl">Em falta</div><div class="k-val">'+negativos.length+'</div><div class="k-sub">disponível &lt; 0</div></div>'+
+    '<div class="an-kpi pos"><div class="k-lbl">Com sobra</div><div class="k-val">'+positivos.length+'</div></div>'+
+    (temPreco?('<div class="an-kpi pos"><div class="k-lbl">Valor disponível</div><div class="k-val" style="font-size:20px">R$ '+brl(valorTotal)+'</div><div class="k-sub">'+(temCustoMedio?'custo médio':'aprox. (carteira)')+'</div></div>'):'');
 
   const rod=document.getElementById('anRodape');
   rod.innerHTML='Disponível = estoque físico − saldo a entregar da carteira (todas as empresas). '+
-    (temPreco?'Valores aproximados pelo preço da carteira.':'Sem preço: só quantidades.');
+    (temCustoMedio?'Valores pelo custo médio do estoque.':(temPreco?'Valores aproximados pelo preço da carteira.':'Sem preço: só quantidades.'));
 
-  // ---- DISPONÍVEL NEGATIVO ----
-  const neg=negativos.slice().sort((a,b)=>a.disp-b.disp).slice(0,80);
-  document.getElementById('anNegCount').textContent=negativos.length;
-  document.getElementById('anNegativos').innerHTML = neg.length
-    ? neg.map(i=>_anRowDisp(i, valorDisp(i), temPreco, true)).join('')
-    : '<div class="an-vazio-sec">Nenhum produto com disponível negativo. 👍</div>';
-
-  // ---- MAIORES DISPONÍVEIS POSITIVOS ----
-  const pos=positivos.slice().sort((a,b)=> temPreco ? (valorDisp(b)-valorDisp(a)) : (b.disp-a.disp)).slice(0,30);
-  document.getElementById('anPosCount').textContent='top '+pos.length;
-  document.getElementById('anPositivos').innerHTML = pos.length
-    ? pos.map(i=>_anRowDisp(i, valorDisp(i), temPreco, false)).join('')
-    : '<div class="an-vazio-sec">Nenhum produto com disponível positivo.</div>';
-
-  // ---- EQUIVALÊNCIA POR PRINCÍPIO ATIVO (usando disponível) ----
+  // ---- EQUIVALÊNCIA / FALTAS: todo I.A. que tem algum produto negativo ----
   const porIA={};
-  itens.forEach(i=>{ const p=i.princ; if(!p) return; (porIA[p]=porIA[p]||[]).push(i); });
+  const semIA=[]; // negativos sem princípio ativo informado (ex.: arquivo JSM)
+  itens.forEach(i=>{ const p=i.princ; if(p){ (porIA[p]=porIA[p]||[]).push(i); } else if(i.disp<-0.0001){ semIA.push(i); } });
   const equivs=[];
   Object.keys(porIA).forEach(p=>{
     const g=porIA[p];
-    const temPos=g.some(i=>i.disp>0.0001);
-    const temNeg=g.some(i=>i.disp<-0.0001);
-    if(temPos && temNeg){ equivs.push({ia:p, itens:g, liq:g.reduce((s,i)=>s+i.disp,0)}); }
+    if(g.some(i=>i.disp<-0.0001)){  // só mostra I.A. que tem alguém em falta
+      equivs.push({ia:p, itens:g, liq:g.reduce((s,i)=>s+i.disp,0)});
+    }
   });
-  equivs.sort((a,b)=>a.liq-b.liq);
-  document.getElementById('anEquiv').innerHTML = equivs.length
-    ? equivs.map(eq=>{
-        const unid=(eq.itens[0]&&eq.itens[0].unid)||'';
-        const liqOk=eq.liq>=0;
-        const itensHtml=eq.itens.slice().sort((a,b)=>b.disp-a.disp).map(i=>{
-          const cls=i.disp>=0?'p':'n';
-          return '<div class="an-eq-item '+cls+'"><span>'+esc(i.desc)+(i.forn?(' · '+esc(i.forn)):'')+'</span><b>'+brl(i.disp)+' '+esc(i.unid||'')+'</b></div>';
-        }).join('');
-        return '<div class="an-eq"><div class="an-eq-tit"><span>'+esc(eq.ia)+'</span>'+
-          '<span class="an-eq-liq '+(liqOk?'ok':'falta')+'">líquido '+brl(eq.liq)+' '+esc(unid)+'</span></div>'+
-          '<div class="an-eq-itens">'+itensHtml+'</div></div>';
-      }).join('')
-    : '<div class="an-vazio-sec">Nenhum princípio ativo com disponível positivo e negativo ao mesmo tempo.</div>';
+  equivs.sort((a,b)=>a.liq-b.liq); // os que ainda ficam negativos no líquido primeiro
+  document.getElementById('anEquivCount').textContent=(equivs.length+semIA.length);
+  let equivHtml = equivs.map(eq=>{
+    const unid=(eq.itens[0]&&eq.itens[0].unid)||'';
+    const liqOk=eq.liq>=-0.0001;
+    const itensHtml=eq.itens.slice().sort((a,b)=>b.disp-a.disp).map(i=>{
+      const cls=i.disp>=0?'p':'n';
+      return '<div class="an-eq-item '+cls+'"><span>'+esc(i.desc)+(i.forn?(' · '+esc(i.forn)):'')+'</span><b>'+brl(i.disp)+' '+esc(i.unid||'')+'</b></div>';
+    }).join('');
+    return '<div class="an-eq"><div class="an-eq-tit"><span>'+esc(eq.ia)+'</span>'+
+      '<span class="an-eq-liq '+(liqOk?'ok':'falta')+'">'+(liqOk?'coberto · líquido ':'FALTA ')+brl(eq.liq)+' '+esc(unid)+'</span></div>'+
+      '<div class="an-eq-itens">'+itensHtml+'</div></div>';
+  }).join('');
+  // negativos sem I.A. (não dá pra buscar equivalência): lista simples
+  if(semIA.length){
+    equivHtml += '<div class="an-eq"><div class="an-eq-tit"><span>Sem princípio ativo informado</span>'+
+      '<span class="an-eq-liq falta">verificar manualmente</span></div><div class="an-eq-itens">'+
+      semIA.sort((a,b)=>a.disp-b.disp).map(i=>'<div class="an-eq-item n"><span>'+esc(i.desc)+(i.forn?(' · '+esc(i.forn)):'')+'</span><b>'+brl(i.disp)+' '+esc(i.unid||'')+'</b></div>').join('')+
+      '</div></div>';
+  }
+  elEquiv.innerHTML = equivHtml || '<div class="an-vazio-sec">Nenhum produto em falta. 👍</div>';
 
-  // ---- CARTEIRA × ESTOQUE: FALTA (disponível negativo = falta) ----
-  const falta=negativos.slice().sort((a,b)=>a.disp-b.disp);
-  document.getElementById('anFaltaCount').textContent=falta.length;
-  document.getElementById('anFalta').innerHTML = falta.length
-    ? falta.slice(0,80).map(f=>
-        '<div class="an-row crit"><div><div class="r-nome">'+esc(f.desc)+'</div>'+
-        '<div class="r-meta">'+(f.forn?esc(f.forn)+' · ':'')+'físico '+brl(f.fisico)+' · a entregar '+brl(f.aEntregar)+(f.princ?(' · I.A.: '+esc(f.princ)):'')+'</div></div>'+
-        '<div class="r-vals"><div class="r-qtd neg">'+brl(f.disp)+'</div><div class="r-val">faltam '+esc(f.unid||'')+'</div></div></div>'
-      ).join('')
-    : '<div class="an-vazio-sec">Nenhuma falta: o estoque cobre a carteira. 👍</div>';
-
-  // ---- SOBRA: muito disponível e pouca carteira ----
+  // ---- SOBRAS: muito disponível e pouca carteira ----
   const sobra=positivos.filter(i=> i.aEntregar < i.fisico*0.25 && i.disp>0.0001)
     .sort((a,b)=> temPreco ? (valorDisp(b)-valorDisp(a)) : (b.disp-a.disp));
   document.getElementById('anSobraCount').textContent=sobra.length;
-  document.getElementById('anSobra').innerHTML = sobra.length
-    ? sobra.slice(0,40).map(s=>
+  elSobra.innerHTML = sobra.length
+    ? sobra.slice(0,60).map(s=>
         '<div class="an-row"><div><div class="r-nome">'+esc(s.desc)+'</div>'+
-        '<div class="r-meta">'+(s.forn?esc(s.forn)+' · ':'')+(s.aEntregar>0?('carteira usa '+brl(s.aEntregar)):'sem carteira')+'</div></div>'+
+        '<div class="r-meta">'+(s.forn?esc(s.forn)+' · ':'')+(s.aEntregar>0?('carteira usa '+brl(s.aEntregar)):'sem carteira')+(s.princ?(' · I.A.: '+esc(s.princ)):'')+'</div></div>'+
         '<div class="r-vals"><div class="r-qtd pos">'+brl(s.disp)+' '+esc(s.unid||'')+'</div>'+(temPreco&&valorDisp(s)>0?('<div class="r-val">R$ '+brl(valorDisp(s))+'</div>'):'')+'</div></div>'
       ).join('')
     : '<div class="an-vazio-sec">Nenhuma sobra relevante.</div>';
@@ -4974,9 +4969,11 @@ function importarEstoque(ev, origem){
         cod:     acharCol(H,['codigo do produto']),
         desc:    acharCol(H,['descricao do produto']),
         unid:    acharCol(H,['abreviatura da unidade','unidade']),
-        qtd:     acharCol(H,['qtde minima compra','quantidade','saldo','estoque']),
+        // "TOTAL" é o saldo real do estoque. Busca priorizada por termo (ver acharColPrior).
+        qtd:     acharColPrior(H,['total','saldo do estoque','estoque calculado','saldo','estoque','quantidade']),
         forn:    acharCol(H,['descricao do parceiro','parceiro ator interessado','razao social','fabricante']),
         princ:   acharCol(H,['descricao do principio','principio ativo','principio']),
+        custo:   acharCol(H,['custo medio','custo médio','custo']),
         ctrl:    -1
       } : {
         empresa: acharCol(H,['empresa']),
@@ -4986,7 +4983,8 @@ function importarEstoque(ev, origem){
         ctrl:    cCtrl,
         qtd:     acharCol(H,['quantidade']),
         forn:    acharCol(H,['descricao do parceiro','parceiro ator interessado','razao social','fabricante']),
-        princ:   acharCol(H,['descricao do principio','principio ativo','principio'])
+        princ:   acharCol(H,['descricao do principio','principio ativo','principio']),
+        custo:   acharCol(H,['custo medio','custo médio','custo'])
       };
       if(c.desc<0||c.qtd<0){ estStatus('err','Não reconheci o formato. Use o relatório Fatu401 (Posição Diária do Estoque) ou Fatu4181 exportado em Excel.'); return; }
 
@@ -5009,14 +5007,19 @@ function importarEstoque(ev, origem){
         // sem coluna de código, usa o que vier depois do "&" ou a própria descrição como chave
         const cod = codBruto ? String(codBruto) : (partes[1] ? partes[1].trim() : desc);
         if(!desc) continue;
+        // empresa: usa a coluna quando existir; senão, deriva da origem do arquivo
+        let empresaVal=c.empresa>=0?String(V(row,c.empresa)||'').trim():'';
+        if(!empresaVal || empresaVal==='0'){ empresaVal = (origem==='SETEC') ? '10' : '1'; }
+        const custoMed=c.custo>=0?numero(V(row,c.custo)):0;
         registros.push({
-          empresa:String(V(row,c.empresa)||''),
+          empresa:empresaVal,
           produto_cod:cod,
           produto_desc:desc,
           unidade:String(V(row,c.unid)||''),
           fornecedor:c.forn>=0?String(V(row,c.forn)||''):'',
           principio:c.princ>=0?String(V(row,c.princ)||''):'',
           quantidade:numero(V(row,c.qtd)),
+          custo_medio:custoMed,
           origem:origem
         });
       }
@@ -5302,6 +5305,17 @@ document.getElementById('tabAnalise') && (document.getElementById('tabAnalise').
 (function(){
   const se=document.getElementById('anEmpresa'); if(se) se.onchange=e=>{ anEmpresa=e.target.value; renderAnalise(); };
   const bu=document.getElementById('anBusca'); if(bu) bu.oninput=e=>{ anBusca=e.target.value; renderAnalise(); };
+  // acordeão: clicar no título abre/fecha a seção
+  document.querySelectorAll('#analiseView .an-acc-head').forEach(h=>{
+    h.onclick=()=>{
+      const acc=h.closest('.an-acc');
+      const body=acc.querySelector('.an-acc-body');
+      const seta=h.querySelector('.an-acc-seta');
+      const abrir = body.style.display==='none';
+      body.style.display = abrir ? 'block' : 'none';
+      if(seta) seta.classList.toggle('on', abrir);
+    };
+  });
 })();
 document.getElementById('q').oninput=e=>{state.q=e.target.value;render();};
 document.getElementById('fabSel').onchange=e=>{state.fab=e.target.value;render();};
