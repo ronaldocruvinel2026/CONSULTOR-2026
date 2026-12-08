@@ -1276,7 +1276,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261208113443";
+window.APP_VERSION="20261208161858";
 (function(){
   function checarAtualizacao(){
     try{
@@ -4976,8 +4976,10 @@ function importarEstoque(ev, origem){
         cod:     acharCol(H,['codigo do produto']),
         desc:    acharCol(H,['descricao do produto']),
         unid:    acharCol(H,['abreviatura da unidade','unidade']),
-        // "TOTAL" é o saldo real do estoque. Busca priorizada por termo (ver acharColPrior).
-        qtd:     acharColPrior(H,['total','saldo do estoque','estoque calculado','saldo','estoque','quantidade']),
+        // No Fatu401 a QUANTIDADE (saldo) vem no campo rotulado "Qtde mínima compra".
+        // A coluna "TOTAL" é o VALOR em R$ (quantidade × custo médio), não a quantidade.
+        qtd:     acharColPrior(H,['qtde minima compra','saldo do estoque','estoque calculado','saldo','estoque','quantidade']),
+        valtot:  acharCol(H,['total']),
         forn:    acharCol(H,['descricao do parceiro','parceiro ator interessado','razao social','fabricante']),
         princ:   acharCol(H,['descricao do principio','principio ativo','principio']),
         custo:   acharCol(H,['custo medio','custo médio','custo']),
@@ -4989,6 +4991,7 @@ function importarEstoque(ev, origem){
         unid:    acharCol(H,['unidade']),
         ctrl:    cCtrl,
         qtd:     acharCol(H,['quantidade']),
+        valtot:  acharCol(H,['valor total','total']),
         forn:    acharCol(H,['descricao do parceiro','parceiro ator interessado','razao social','fabricante']),
         princ:   acharCol(H,['descricao do principio','principio ativo','principio']),
         custo:   acharCol(H,['custo medio','custo médio','custo'])
