@@ -1276,7 +1276,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261208111039";
+window.APP_VERSION="20261208111413";
 (function(){
   function checarAtualizacao(){
     try{
@@ -4817,7 +4817,7 @@ function renderAnalise(){
       equivs.push({ia:p, itens:g, liq:g.reduce((s,i)=>s+i.disp,0)});
     }
   });
-  equivs.sort((a,b)=>a.liq-b.liq); // os que ainda ficam negativos no líquido primeiro
+  equivs.sort((a,b)=>a.ia.localeCompare(b.ia,'pt-BR')); // ordem alfabética do princípio ativo
   document.getElementById('anEquivCount').textContent=(equivs.length+semIA.length);
   let equivHtml = equivs.map(eq=>{
     const unid=(eq.itens[0]&&eq.itens[0].unid)||'';
