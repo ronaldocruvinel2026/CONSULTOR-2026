@@ -609,6 +609,9 @@ body.login-aberto{overflow:hidden}
 .disp-row .d-est{color:#1a3a28}
 .disp-row .d-disp.pos{color:#1f7a4d}
 .disp-row .d-disp.neg{color:#c0392b}
+.disp-row.r-semest{background:#fff8f0}
+.disp-row.r-semest:hover{background:#fef1e2}
+.d-tag-se{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;color:#b06a00;background:#ffe9cc;border-radius:4px;padding:1px 6px;vertical-align:middle}
 .disp-row .d-disp.zero{color:#999}
 .disp-vazio{padding:30px 16px;text-align:center;color:var(--muted);font-size:14px}
 @media(max-width:560px){
@@ -1297,7 +1300,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261214105515";
+window.APP_VERSION="20261214163809";
 (function(){
   function checarAtualizacao(){
     try{
@@ -4794,11 +4797,26 @@ function _montarDisponivel(){
     const k=_nkey(l.produto_desc); if(!k) return;
     cart[k]=(cart[k]||0)+(+l.saldo||0);
   });
-  // junta: todo produto que aparece no estoque (base), com a entregar da carteira
+  // guarda a descrição que aparece na carteira (para produtos sem estoque)
+  const cartDesc={};
+  (carteira||[]).forEach(l=>{
+    if(anEmpresa!=='TODAS' && (l.origem||'SETEC')!==anEmpresa) return;
+    const k=_nkey(l.produto_desc); if(!k) return;
+    if(!cartDesc[k]) cartDesc[k]=l.produto_desc||'';
+  });
+  // junta: todo produto do estoque + todo produto que só existe na carteira
   const out={};
   Object.values(est).forEach(e=>{
     const aEntregar=Math.max(0, cart[e.key]||0);
     out[e.key]={...e, aEntregar, disp: e.fisico - aEntregar};
+  });
+  // produtos com carteira mas SEM estoque (nome não casou): aparecem com estoque 0
+  Object.keys(cart).forEach(k=>{
+    if(out[k]) return; // já está no estoque
+    const aEntregar=Math.max(0, cart[k]||0);
+    if(aEntregar<=0) return;
+    out[k]={key:k, desc:cartDesc[k]||k, unid:'', forn:'', princ:'', cod:'', fisico:0, custo:0, lojas:{}, semEstoque:true,
+            aEntregar, disp: 0 - aEntregar};
   });
   return {lista:Object.values(out), cart};
 }
@@ -4837,8 +4855,9 @@ function renderAnalise(){
     const un=esc(i.unid||'');
     const dispCls = i.disp>0.0001?'pos':(i.disp<-0.0001?'neg':'zero');
     const cart=i.aEntregar||0;
-    return '<div class="disp-row">'+
-      '<div class="d-prod">'+esc(i.desc||'')+(i.forn?('<small>'+esc(i.forn)+'</small>'):'')+'</div>'+
+    const tagSemEst = i.semEstoque ? '<span class="d-tag-se">sem estoque p/ este nome</span>' : '';
+    return '<div class="disp-row'+(i.semEstoque?' r-semest':'')+'">'+
+      '<div class="d-prod">'+esc(i.desc||'')+tagSemEst+(i.forn?('<small>'+esc(i.forn)+'</small>'):'')+'</div>'+
       '<div class="d-num d-cart">'+(cart>0.0001?brl(cart):'—')+'</div>'+
       '<div class="d-num d-est">'+brl(i.fisico)+'</div>'+
       '<div class="d-num d-disp '+dispCls+'">'+brl(i.disp)+'</div>'+
