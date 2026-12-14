@@ -1228,6 +1228,9 @@ body.login-aberto{overflow:hidden}
           <option value="SETEC">Somente SETEC</option>
           <option value="JSM">Somente JSM</option>
         </select>
+        <select id="anFabSel" style="min-width:190px">
+          <option value="TODOS">Todos os fabricantes</option>
+        </select>
         <div class="search" style="flex:1;min-width:200px">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
           <input id="anBusca" type="text" placeholder="Buscar produto...">
@@ -1318,7 +1321,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261214164918";
+window.APP_VERSION="20261214165847";
 (function(){
   function checarAtualizacao(){
     try{
@@ -4778,8 +4781,28 @@ function estoqueAgrupado(filtroOrigem){
 let anEmpresa='TODAS', anBusca='', anEqFiltro='todos';
 let anEqAberto={}; // produtos com detalhe de loja expandido
 let anDesmarcados={}; // produtos desmarcados na busca (não entram na soma)
+let anFab='TODOS'; // filtro por fabricante
 // normaliza nome de produto para casar estoque x carteira
 function _nkey(s){ return norm(s||'').replace(/[^a-z0-9]/g,''); }
+// nome curto do fabricante (marca), para exibir e filtrar sem poluir
+const _FAB_DUAS=['OURO FINO','DU PONT','SUMITOMO CHEMICAL']; // marcas que precisam de 2 palavras
+function _fabCurto(s){
+  let t=String(s||'').toUpperCase().trim();
+  if(!t) return '';
+  t=t.replace(/[.,\/]/g,' ').replace(/\s+/g,' ').trim();   // tira pontuação
+  // casos especiais de 2 palavras
+  for(const d of _FAB_DUAS){ if(t.startsWith(d)) return d; }
+  t=t.split(/\s*-\s*/)[0];                                  // corta em " - "
+  const toks=t.split(' ').filter(Boolean);
+  // remove palavras genéricas do começo (AGRO IMPORT -> IMPORT? não: mantém a 1ª real)
+  const lixo=new Set(['AGRO','DO','DA','DE','E']);
+  let i=0; while(i<toks.length-1 && lixo.has(toks[i])) i++;
+  let marca=toks[i]||'';
+  // palavras jurídicas que nunca são marca
+  const juridico=new Set(['S','SA','LTDA','S/A','ME','EIRELI','BR','DO','DA','DE']);
+  if(juridico.has(marca) && toks[i+1]) marca=toks[i+1];
+  return marca || String(s||'').toUpperCase().trim();
+}
 // preço unitário por nome de produto (fonte: carteira). Troca aqui quando houver custo médio.
 function _mapaPreco(){
   const m={};
@@ -4816,13 +4839,16 @@ function _montarDisponivel(){
     const k=_nkey(l.produto_desc); if(!k) return;
     cart[k]=(cart[k]||0)+(+l.saldo||0);
   });
-  // guarda a descrição que aparece na carteira (para produtos sem estoque)
-  const cartDesc={};
+  // guarda descrição e fabricante que aparecem na carteira (por chave de produto)
+  const cartDesc={}, cartFab={};
   (carteira||[]).forEach(l=>{
     if(anEmpresa!=='TODAS' && (l.origem||'SETEC')!==anEmpresa) return;
     const k=_nkey(l.produto_desc); if(!k) return;
     if(!cartDesc[k]) cartDesc[k]=l.produto_desc||'';
+    if(!cartFab[k] && l.fabricante) cartFab[k]=String(l.fabricante).trim();
   });
+  // fabricante do estoque: usa o da carteira; senão a razão social do estoque — sempre encurtado p/ a marca
+  Object.values(est).forEach(e=>{ e.fab = _fabCurto(cartFab[e.key] || e.forn || ''); });
   // junta: todo produto do estoque + todo produto que só existe na carteira
   const out={};
   Object.values(est).forEach(e=>{
@@ -4834,10 +4860,24 @@ function _montarDisponivel(){
     if(out[k]) return; // já está no estoque
     const aEntregar=Math.max(0, cart[k]||0);
     if(aEntregar<=0) return;
-    out[k]={key:k, desc:cartDesc[k]||k, unid:'', forn:'', princ:'', cod:'', fisico:0, custo:0, lojas:{}, semEstoque:true,
+    out[k]={key:k, desc:cartDesc[k]||k, unid:'', forn:cartFab[k]||'', fab:_fabCurto(cartFab[k]||''), princ:'', cod:'', fisico:0, custo:0, lojas:{}, semEstoque:true,
             aEntregar, disp: 0 - aEntregar};
   });
   return {lista:Object.values(out), cart};
+}
+// popula o <select> de fabricantes a partir da lista atual (mantém a seleção)
+let _anFabKey='';
+function anPopulaFabricantes(lista){
+  const sel=document.getElementById('anFabSel'); if(!sel) return;
+  const fabs=[...new Set((lista||[]).map(i=>(i.fab||i.forn||'').trim()).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const key=fabs.join('|');
+  if(key===_anFabKey) return; // não recria se não mudou
+  _anFabKey=key;
+  sel.innerHTML='<option value="TODOS">Todos os fabricantes</option>'+
+    fabs.map(f=>'<option value="'+esc(f)+'">'+esc(f)+'</option>').join('');
+  sel.value = fabs.includes(anFab) ? anFab : 'TODOS';
+  if(sel.value==='TODOS') anFab='TODOS';
 }
 // atualiza a barra de totais (soma só os marcados) — só aparece ao buscar
 function anAtualizaTotais(itens){
@@ -4871,9 +4911,14 @@ function renderAnalise(){
   let itens=lista.slice().sort((a,b)=>String(a.desc||'').localeCompare(String(b.desc||''),'pt-BR'));
 
   // busca: mostra todos os nomes parecidos
+  // popula o seletor de fabricantes (uma vez, a partir dos dados)
+  anPopulaFabricantes(lista);
+  // filtro por fabricante
+  if(anFab!=='TODOS') itens=itens.filter(i=>(i.fab||i.forn||'—')===anFab);
+
   const q=norm(anBusca);
   const filtrando = !!q;
-  if(q) itens=itens.filter(i=>norm(i.desc).includes(q)||String(i.cod||'').includes(q)||norm(i.forn||'').includes(q));
+  if(q) itens=itens.filter(i=>norm(i.desc).includes(q)||String(i.cod||'').includes(q)||norm(i.fab||i.forn||'').includes(q));
   // header ganha coluna de checkbox quando filtrando
   const head=document.getElementById('anHead');
   if(head){
@@ -4911,7 +4956,7 @@ function renderAnalise(){
     const chk = filtrando ? ('<input type="checkbox" class="d-chk" data-k="'+esc(i.key)+'" '+(anDesmarcados[i.key]?'':'checked')+'>') : '';
     return '<div class="disp-row'+(i.semEstoque?' r-semest':'')+(filtrando?' r-chk':'')+'">'+
       (filtrando?'<div class="d-chkcell">'+chk+'</div>':'')+
-      '<div class="d-prod">'+esc(i.desc||'')+(i.forn?('<small>'+esc(i.forn)+'</small>'):'')+'</div>'+
+      '<div class="d-prod">'+esc(i.desc||'')+((i.fab||i.forn)?('<small>'+esc(i.fab||i.forn)+'</small>'):'')+'</div>'+
       '<div class="d-num d-cart">'+(cart>0.0001?brl(cart):'—')+'</div>'+
       '<div class="d-num d-est">'+brl(i.fisico)+'</div>'+
       '<div class="d-num d-disp '+dispCls+'">'+brl(i.disp)+'</div>'+
@@ -5381,7 +5426,8 @@ document.getElementById('tabCarteira').onclick=()=>showTab('carteira');
 document.getElementById('tabEstoque').onclick=()=>showTab('estoque');
 document.getElementById('tabAnalise') && (document.getElementById('tabAnalise').onclick=()=>showTab('analise'));
 (function(){
-  const se=document.getElementById('anEmpresa'); if(se) se.onchange=e=>{ anEmpresa=e.target.value; anDesmarcados={}; renderAnalise(); };
+  const se=document.getElementById('anEmpresa'); if(se) se.onchange=e=>{ anEmpresa=e.target.value; anDesmarcados={}; _anFabKey=''; renderAnalise(); };
+  const fs=document.getElementById('anFabSel'); if(fs) fs.onchange=e=>{ anFab=e.target.value; anDesmarcados={}; renderAnalise(); };
   const bu=document.getElementById('anBusca'); if(bu) bu.oninput=e=>{ anBusca=e.target.value; anDesmarcados={}; renderAnalise(); };
 })();
 document.getElementById('q').oninput=e=>{state.q=e.target.value;render();};
