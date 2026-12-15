@@ -597,42 +597,65 @@ body.login-aberto{overflow:hidden}
 .an-kpi.pos .k-val{color:#1f7a4d}
 .an-sec{margin:22px 0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 16px 10px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
 .disp-tbl-wrap{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(16,24,40,.05)}
-.disp-head{display:grid;grid-template-columns:1fr 90px 90px 100px;gap:8px;padding:11px 14px;background:var(--leaf-dark);color:#fff;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0;z-index:2}
+.disp-head{display:grid;grid-template-columns:1fr 85px 85px 95px 120px;gap:8px;padding:11px 14px;background:var(--leaf-dark);color:#fff;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0;z-index:2}
 .disp-head .d-num{text-align:right}
-.disp-row{display:grid;grid-template-columns:1fr 90px 90px 100px;gap:8px;padding:10px 14px;border-bottom:1px solid #f0f3f0;align-items:center}
-.disp-row:nth-child(even){background:#fafbfa}
-.disp-row:hover{background:#f3f7f3}
-.disp-row .d-prod{font-size:13px;font-weight:600;color:var(--ink);line-height:1.25}
-.disp-row .d-prod small{display:block;color:var(--muted);font-size:11px;font-weight:400;margin-top:1px}
+.disp-rowbox{border-bottom:1px solid #f0f3f0}
+.disp-rowbox:nth-child(even) .disp-row{background:#fafbfa}
+.disp-row{display:grid;grid-template-columns:1fr 85px 85px 95px 120px;gap:8px;padding:10px 14px;align-items:center}
+.disp-row.clik{cursor:pointer}
+.disp-row:hover{background:#f3f7f3!important}
+.disp-row .d-prod{font-size:13px;font-weight:600;color:var(--ink);line-height:1.25;display:flex;align-items:baseline;flex-wrap:wrap}
+.disp-row .d-prod small{display:block;width:100%;color:var(--muted);font-size:11px;font-weight:400;margin-top:1px}
+.d-caret{color:var(--muted);font-size:11px;margin-right:6px;flex:0 0 auto}
 .disp-row .d-num{text-align:right;font-size:14px;font-weight:700;white-space:nowrap}
 .disp-row .d-cart{color:#555}
 .disp-row .d-est{color:#1a3a28}
-.disp-row .d-disp.pos{color:#1f7a4d}
-.disp-row .d-disp.neg{color:#c0392b}
+.disp-row .d-disp.pos,.disp-row .d-val.pos{color:#1f7a4d}
+.disp-row .d-disp.neg,.disp-row .d-val.neg{color:#c0392b}
+.disp-row .d-disp.zero,.disp-row .d-val.zero{color:#999}
+.disp-row .d-val{font-size:13px}
 .disp-row.r-semest{background:#fff8f0}
-.disp-row.r-semest:hover{background:#fef1e2}
-.disp-row .d-disp.zero{color:#999}
+.disp-rowbox:nth-child(even) .disp-row.r-semest{background:#fff8f0}
+.disp-row.r-semest:hover{background:#fef1e2!important}
 .disp-vazio{padding:30px 16px;text-align:center;color:var(--muted);font-size:14px}
+/* detalhe por loja (ao clicar no produto) */
+.disp-det{background:#f4f8f4;border-top:1px dashed #d8e4d8;padding:10px 14px 12px 32px;animation:ddfade .15s ease}
+@keyframes ddfade{from{opacity:0}to{opacity:1}}
+.dd-tit{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;color:var(--leaf-dark);margin-bottom:8px}
+.dd-loja{display:flex;justify-content:space-between;align-items:center;max-width:320px;padding:5px 10px;margin:3px 0;background:#fff;border:1px solid #e3ede3;border-radius:8px}
+.dd-loja span{font-size:13px;color:var(--ink);font-weight:600}
+.dd-loja b{font-size:14px;color:#1a3a28}
 /* coluna de checkbox (só quando filtrando) */
-.disp-head.with-chk,.disp-row.r-chk{grid-template-columns:34px 1fr 90px 90px 100px}
+.disp-head.with-chk,.disp-row.r-chk{grid-template-columns:34px 1fr 85px 85px 95px 120px}
 .d-chkcell{display:flex;align-items:center;justify-content:center}
 .d-chk,#anChkAll{width:17px;height:17px;cursor:pointer;accent-color:var(--leaf-dark)}
-.disp-row.r-chk .d-prod{opacity:1}
 .disp-row.r-chk:has(.d-chk:not(:checked)){opacity:.4}
+/* caixinha de fabricantes (múltipla seleção) */
+.fab-wrap{position:relative;display:flex;align-items:center;gap:6px}
+.fab-btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}
+.fab-btn.ativo{border-color:var(--leaf-dark);color:var(--leaf-dark);background:#eef4ee}
+.fab-limpar{border:0;background:none;color:#c0392b;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;padding:4px}
+.fab-drop{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(16,24,40,.14);padding:10px;width:270px}
+.fab-busca{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:8px;box-sizing:border-box;font-family:inherit}
+.fab-box{max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.fab-chk{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13.5px;color:var(--ink)}
+.fab-chk:hover{background:#f3f7f3}
+.fab-chk input{width:16px;height:16px;accent-color:var(--leaf-dark);cursor:pointer}
 /* barra de totais */
-.an-totais{display:grid;grid-template-columns:1fr auto auto auto;gap:14px;align-items:center;background:#eef4ee;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 12px}
+.an-totais{display:grid;grid-template-columns:1fr auto auto auto auto;gap:14px;align-items:center;background:#eef4ee;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 12px}
 .an-totais .t-lbl{font-size:13px;font-weight:700;color:var(--leaf-dark)}
-.an-totais .t-num{text-align:right;display:flex;flex-direction:column;line-height:1.1;min-width:92px}
+.an-totais .t-num{text-align:right;display:flex;flex-direction:column;line-height:1.1;min-width:88px}
 .an-totais .t-num span{font-size:10px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);font-weight:700}
-.an-totais .t-num b{font-size:17px;color:var(--ink)}
+.an-totais .t-num b{font-size:16px;color:var(--ink)}
 .an-totais .t-num.pos b{color:#1f7a4d}
 .an-totais .t-num.neg b{color:#c0392b}
 .an-totais .t-num.zero b{color:#999}
 @media(max-width:560px){
-  .disp-head,.disp-row{grid-template-columns:1fr 62px 62px 72px;gap:5px;padding:9px 10px}
-  .disp-head.with-chk,.disp-row.r-chk{grid-template-columns:28px 1fr 56px 56px 66px}
-  .disp-head{font-size:9.5px}.disp-row .d-prod{font-size:12px}.disp-row .d-num{font-size:12.5px}
+  .disp-head,.disp-row{grid-template-columns:1fr 54px 54px 60px 72px;gap:4px;padding:9px 10px}
+  .disp-head.with-chk,.disp-row.r-chk{grid-template-columns:26px 1fr 50px 50px 56px 66px}
+  .disp-head{font-size:9px}.disp-row .d-prod{font-size:12px}.disp-row .d-num{font-size:11.5px}.disp-row .d-val{font-size:10.5px}
   .an-totais{grid-template-columns:1fr 1fr;gap:8px}.an-totais .t-lbl{grid-column:1/-1}
+  .fab-drop{width:230px}
 }
 .an-acc{margin:14px 0;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(16,24,40,.05)}
 .an-acc-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px;cursor:pointer;user-select:none}
@@ -1228,9 +1251,14 @@ body.login-aberto{overflow:hidden}
           <option value="SETEC">Somente SETEC</option>
           <option value="JSM">Somente JSM</option>
         </select>
-        <select id="anFabSel" style="min-width:190px">
-          <option value="TODOS">Todos os fabricantes</option>
-        </select>
+        <div class="fab-wrap">
+          <button type="button" id="anFabBtn" class="fab-btn">Todos os fabricantes ▾</button>
+          <button type="button" id="anFabLimpar" class="fab-limpar" style="display:none">Limpar</button>
+          <div id="anFabDrop" class="fab-drop" style="display:none">
+            <input type="text" id="anFabBusca" class="fab-busca" placeholder="Buscar fabricante...">
+            <div id="anFabBox" class="fab-box"></div>
+          </div>
+        </div>
         <div class="search" style="flex:1;min-width:200px">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
           <input id="anBusca" type="text" placeholder="Buscar produto...">
@@ -1247,6 +1275,7 @@ body.login-aberto{overflow:hidden}
           <div class="d-num">Carteira</div>
           <div class="d-num">Estoque</div>
           <div class="d-num">Disponível</div>
+          <div class="d-num">Valor R$</div>
         </div>
         <div id="anDispList"></div>
       </div>
@@ -1321,7 +1350,7 @@ body.login-aberto{overflow:hidden}
 
 <script>
 /* ===== Controle de versão / auto-atualização (PWA e navegador) ===== */
-window.APP_VERSION="20261214165847";
+window.APP_VERSION="20261215084535";
 (function(){
   function checarAtualizacao(){
     try{
@@ -1598,6 +1627,7 @@ let mgState={q:'',fab:'ALL'};
 const norm=s=>(s||'').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const esc=s=>(s||'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const brl=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const _rs=n=>'R$ '+(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
 function parseVenc(v){
@@ -4781,7 +4811,8 @@ function estoqueAgrupado(filtroOrigem){
 let anEmpresa='TODAS', anBusca='', anEqFiltro='todos';
 let anEqAberto={}; // produtos com detalhe de loja expandido
 let anDesmarcados={}; // produtos desmarcados na busca (não entram na soma)
-let anFab='TODOS'; // filtro por fabricante
+let anFabSel=new Set(); // fabricantes marcados no filtro (vazio = todos)
+let anProdAberto={}; // produtos com detalhe de loja expandido
 // normaliza nome de produto para casar estoque x carteira
 function _nkey(s){ return norm(s||'').replace(/[^a-z0-9]/g,''); }
 // nome curto do fabricante (marca), para exibir e filtrar sem poluir
@@ -4865,19 +4896,36 @@ function _montarDisponivel(){
   });
   return {lista:Object.values(out), cart};
 }
-// popula o <select> de fabricantes a partir da lista atual (mantém a seleção)
+// popula a CAIXINHA de fabricantes (múltipla seleção) a partir da lista atual
 let _anFabKey='';
 function anPopulaFabricantes(lista){
-  const sel=document.getElementById('anFabSel'); if(!sel) return;
+  const box=document.getElementById('anFabBox'); if(!box) return;
   const fabs=[...new Set((lista||[]).map(i=>(i.fab||i.forn||'').trim()).filter(Boolean))]
     .sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const key=fabs.join('|');
-  if(key===_anFabKey) return; // não recria se não mudou
-  _anFabKey=key;
-  sel.innerHTML='<option value="TODOS">Todos os fabricantes</option>'+
-    fabs.map(f=>'<option value="'+esc(f)+'">'+esc(f)+'</option>').join('');
-  sel.value = fabs.includes(anFab) ? anFab : 'TODOS';
-  if(sel.value==='TODOS') anFab='TODOS';
+  if(key!==_anFabKey){
+    _anFabKey=key;
+    box.innerHTML=fabs.map(f=>
+      '<label class="fab-chk"><input type="checkbox" value="'+esc(f)+'" '+(anFabSel.has(f)?'checked':'')+'><span>'+esc(f)+'</span></label>'
+    ).join('');
+    box.querySelectorAll('input[type=checkbox]').forEach(cb=>{
+      cb.addEventListener('change',()=>{
+        if(cb.checked) anFabSel.add(cb.value); else anFabSel.delete(cb.value);
+        anDesmarcados={};
+        anAtualizaBotaoFab();
+        renderAnalise();
+      });
+    });
+  }
+  anAtualizaBotaoFab();
+}
+function anAtualizaBotaoFab(){
+  const b=document.getElementById('anFabBtn'); if(!b) return;
+  const n=anFabSel.size;
+  b.textContent = n===0 ? 'Todos os fabricantes ▾' : (n+' fabricante'+(n>1?'s':'')+' ▾');
+  b.classList.toggle('ativo', n>0);
+  const lim=document.getElementById('anFabLimpar');
+  if(lim) lim.style.display = n>0 ? 'inline-block' : 'none';
 }
 // atualiza a barra de totais (soma só os marcados) — só aparece ao buscar
 function anAtualizaTotais(itens){
@@ -4886,15 +4934,17 @@ function anAtualizaTotais(itens){
   const q=norm(anBusca);
   if(!q){ bar.style.display='none'; bar.innerHTML=''; return; }
   const sel=(itens||[]).filter(i=>!anDesmarcados[i.key]);
-  let tc=0, te=0, td=0;
-  sel.forEach(i=>{ tc+=(i.aEntregar||0); te+=(i.fisico||0); td+=(i.disp||0); });
+  let tc=0, te=0, td=0, tv=0;
+  sel.forEach(i=>{ tc+=(i.aEntregar||0); te+=(i.fisico||0); td+=(i.disp||0); tv+=((i.disp||0)*(i.custo||0)); });
   const dCls = td>0.0001?'pos':(td<-0.0001?'neg':'zero');
+  const vCls = tv>0.0001?'pos':(tv<-0.0001?'neg':'zero');
   bar.style.display='grid';
   bar.innerHTML=
     '<div class="t-lbl">Selecionados: '+sel.length+'</div>'+
     '<div class="t-num"><span>Carteira</span><b>'+brl(tc)+'</b></div>'+
     '<div class="t-num"><span>Estoque</span><b>'+brl(te)+'</b></div>'+
-    '<div class="t-num '+dCls+'"><span>Disponível</span><b>'+brl(td)+'</b></div>';
+    '<div class="t-num '+dCls+'"><span>Disponível</span><b>'+brl(td)+'</b></div>'+
+    '<div class="t-num '+vCls+'"><span>Valor R$</span><b>'+_rs(tv)+'</b></div>';
 }
 function renderAnalise(){
   const list=document.getElementById('anDispList');
@@ -4913,8 +4963,8 @@ function renderAnalise(){
   // busca: mostra todos os nomes parecidos
   // popula o seletor de fabricantes (uma vez, a partir dos dados)
   anPopulaFabricantes(lista);
-  // filtro por fabricante
-  if(anFab!=='TODOS') itens=itens.filter(i=>(i.fab||i.forn||'—')===anFab);
+  // filtro por fabricante (múltipla seleção; vazio = todos)
+  if(anFabSel.size>0) itens=itens.filter(i=>anFabSel.has((i.fab||i.forn||'—')));
 
   const q=norm(anBusca);
   const filtrando = !!q;
@@ -4950,18 +5000,47 @@ function renderAnalise(){
   if(!itens.length){ list.innerHTML='<div class="disp-vazio">Nenhum produto encontrado.</div>'; if(rod) rod.innerHTML=''; return; }
 
   list.innerHTML=itens.map(i=>{
-    const un=esc(i.unid||'');
     const dispCls = i.disp>0.0001?'pos':(i.disp<-0.0001?'neg':'zero');
     const cart=i.aEntregar||0;
+    const custo=i.custo||0;
+    const valorDisp = i.disp*custo; // R$ do que está disponível (pode ser negativo)
     const chk = filtrando ? ('<input type="checkbox" class="d-chk" data-k="'+esc(i.key)+'" '+(anDesmarcados[i.key]?'':'checked')+'>') : '';
-    return '<div class="disp-row'+(i.semEstoque?' r-semest':'')+(filtrando?' r-chk':'')+'">'+
-      (filtrando?'<div class="d-chkcell">'+chk+'</div>':'')+
-      '<div class="d-prod">'+esc(i.desc||'')+((i.fab||i.forn)?('<small>'+esc(i.fab||i.forn)+'</small>'):'')+'</div>'+
+    const aberto = !!anProdAberto[i.key];
+    // detalhe por loja (saldo físico em cada empresa)
+    let det='';
+    if(aberto){
+      const lojas=Object.entries(i.lojas||{}).filter(([n,q])=>Math.abs(q)>0.0001).sort((a,b)=>b[1]-a[1]);
+      if(lojas.length){
+        det='<div class="disp-det">'+
+          '<div class="dd-tit">Onde está no estoque'+(custo>0?(' · custo médio '+brl(custo)):'')+'</div>'+
+          lojas.map(([n,q])=>'<div class="dd-loja"><span>'+esc(n)+'</span><b>'+brl(q)+'</b></div>').join('')+
+          '</div>';
+      } else {
+        det='<div class="disp-det"><div class="dd-tit">Sem estoque físico — produto só em carteira'+(custo>0?(' · custo médio '+brl(custo)):'')+'</div></div>';
+      }
+    }
+    const caret='<span class="d-caret">'+(aberto?'▾':'▸')+'</span>';
+    return '<div class="disp-rowbox">'+
+      '<div class="disp-row clik'+(i.semEstoque?' r-semest':'')+(filtrando?' r-chk':'')+'" data-abrir="'+esc(i.key)+'">'+
+      (filtrando?'<div class="d-chkcell" data-noabrir="1">'+chk+'</div>':'')+
+      '<div class="d-prod">'+caret+esc(i.desc||'')+((i.fab||i.forn)?('<small>'+esc(i.fab||i.forn)+'</small>'):'')+'</div>'+
       '<div class="d-num d-cart">'+(cart>0.0001?brl(cart):'—')+'</div>'+
       '<div class="d-num d-est">'+brl(i.fisico)+'</div>'+
       '<div class="d-num d-disp '+dispCls+'">'+brl(i.disp)+'</div>'+
+      '<div class="d-num d-val '+dispCls+'">'+(custo>0?_rs(valorDisp):'—')+'</div>'+
+      '</div>'+det+
     '</div>';
   }).join('');
+
+  // clique na linha abre/fecha o detalhe de loja (menos no checkbox)
+  list.querySelectorAll('.disp-row.clik').forEach(row=>{
+    row.addEventListener('click',e=>{
+      if(e.target.closest('[data-noabrir]')) return; // não abre ao clicar no checkbox
+      const k=row.getAttribute('data-abrir');
+      if(anProdAberto[k]) delete anProdAberto[k]; else anProdAberto[k]=true;
+      renderAnalise();
+    });
+  });
 
   // liga os checkboxes (só existem quando filtrando)
   if(filtrando){
@@ -4977,7 +5056,7 @@ function renderAnalise(){
   // totais (só quando filtrando): soma apenas os marcados
   anAtualizaTotais(itens);
 
-  if(rod) rod.innerHTML='Disponível = Estoque físico − Carteira a entregar (todas as empresas). '+itens.length+' produto(s) exibido(s).';
+  if(rod) rod.innerHTML='Disponível = Estoque físico − Carteira a entregar. Valor = Disponível × custo médio. Clique no produto para ver onde está. '+itens.length+' produto(s) exibido(s).';
 }
 
 function renderEstoque(){
@@ -5427,7 +5506,24 @@ document.getElementById('tabEstoque').onclick=()=>showTab('estoque');
 document.getElementById('tabAnalise') && (document.getElementById('tabAnalise').onclick=()=>showTab('analise'));
 (function(){
   const se=document.getElementById('anEmpresa'); if(se) se.onchange=e=>{ anEmpresa=e.target.value; anDesmarcados={}; _anFabKey=''; renderAnalise(); };
-  const fs=document.getElementById('anFabSel'); if(fs) fs.onchange=e=>{ anFab=e.target.value; anDesmarcados={}; renderAnalise(); };
+  // caixinha de fabricantes (múltipla seleção)
+  const fbtn=document.getElementById('anFabBtn');
+  const fdrop=document.getElementById('anFabDrop');
+  if(fbtn && fdrop){
+    fbtn.onclick=e=>{ e.stopPropagation(); fdrop.style.display = fdrop.style.display==='none'?'block':'none'; };
+    // fechar ao clicar fora
+    document.addEventListener('click',e=>{ if(fdrop.style.display!=='none' && !e.target.closest('.fab-wrap')) fdrop.style.display='none'; });
+    fdrop.addEventListener('click',e=>e.stopPropagation());
+  }
+  const flim=document.getElementById('anFabLimpar');
+  if(flim) flim.onclick=()=>{ anFabSel.clear(); _anFabKey=''; anDesmarcados={}; renderAnalise(); };
+  const fbus=document.getElementById('anFabBusca');
+  if(fbus) fbus.oninput=e=>{
+    const q=norm(e.target.value);
+    document.querySelectorAll('#anFabBox .fab-chk').forEach(l=>{
+      const t=norm(l.textContent); l.style.display = (!q||t.includes(q))?'flex':'none';
+    });
+  };
   const bu=document.getElementById('anBusca'); if(bu) bu.oninput=e=>{ anBusca=e.target.value; anDesmarcados={}; renderAnalise(); };
 })();
 document.getElementById('q').oninput=e=>{state.q=e.target.value;render();};
